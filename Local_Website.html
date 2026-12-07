@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1" name="viewport"/>
+<meta content="default-src 'none'; img-src 'self' data:; media-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'" http-equiv="Content-Security-Policy"/>
+<link href="web/site.css" rel="stylesheet"/><link as="image" fetchpriority="high" href="assets/framework.png" rel="preload"/><link as="image" fetchpriority="high" href="assets/ajb.png" rel="preload"/>
+<script defer="" src="web/placeholders.js"></script><script defer="" src="web/materials.js"></script>
+<script defer="" src="web/navigation.js"></script>
+<link href="assets/favicon.svg" rel="icon" sizes="any" type="image/svg+xml"/>
+<title>Hands-on Policy Distillation for Diffusion</title>
+</head>
+<body data-preview-bundle="web/previews.js">
+<aside class="sidebar">
+<p class="sidebar-title">Contents</p>
+<nav aria-label="Sections" class="section-nav">
+<a href="#abstract">Abstract</a>
+<a href="#method">Method</a>
+<a href="#video-720p">Video · 720p</a><a href="#video-benchmark">Video · VBench</a>
+<a href="#image-distillation">Image Results</a>
+<a href="#pretraining">Pretraining</a>
+</nav>
+</aside>
+<main>
+<h1>Hands-on Policy Distillation for Diffusion</h1>
+<div class="paper-details">
+<p class="paper-authors"><span><a href="https://sressers.github.io/knw/">Kuanning Wang</a><sup>1,2</sup></span>, <span>Tianyi Xu<sup>1,∗</sup></span>, <span>Chuyu Shen<sup>1,∗</sup></span>, <span>Shengqian Li<sup>1</sup></span>, <span>Qi Dong<sup>1</sup></span>, <span>Xu Cai<sup>1,†</sup></span></p>
+<p class="paper-affiliations"><span><sup>1</sup>ByteDance</span><span><sup>2</sup>Fudan University</span></p>
+<p class="paper-author-notes"><span><sup>∗</sup>Equal Contribution</span><span><sup>†</sup>Project lead &amp; corresponding author</span></p>
+<div class="paper-links" role="group" aria-label="Paper and code">
+<button type="button" disabled title="arXiv link coming soon">arXiv</button>
+<button type="button" disabled title="Code link coming soon">Code</button>
+</div>
+</div>
+<section aria-labelledby="abstract-heading" id="abstract"><h2 id="abstract-heading">Abstract</h2><p>We study cross-space long-trajectory distillation, a setting that has received limited research attention despite its substantial potential to advance diffusion models across both pretraining and post-training. In this setting, diffusion students inherit generative skills from pretrained teachers while preserving their original sampling schedules. Nonetheless, backpropagating supervision from generated samples through long denoising trajectories remains challenging, as increasing computation alone does not ensure steady convergence, a limitation also well known in reinforcement learning (RL) when optimizing rewards on final outputs.</p><p>We present Hands-on Policy Distillation (HOPD), which achieves stable learning even with a small backward budget by matching distributions in teacher space. At its core is Additive Jump Backpropagation (AJB), a novel method that approximates trajectory outputs with bounded error using sparsely selected rollout steps and propagates supervision through independent local gradients. Moreover, AJB extends to and improves conventional step distillation and RL.</p><p>Experiments demonstrate effective knowledge transfer even between vastly different models, e.g., from 22B LTX-2.5 to a 1.3B Wan2.1 student. Notably, incorporating HOPD during pretraining boosts the GenEval score to 66.55% in just 9 additional GPU-hours, while standard pretraining from the same checkpoint hovers around 37.73% despite about ten times as much compute.</p></section>
+<section aria-label="HOPD video demo" id="demo">
+<video aria-label="HOPD one-minute demo with audio" controls playsinline preload="metadata" poster="assets/demo/poster.jpg" width="1920" height="1080">
+<source src="assets/demo/HOPD_demo_v2.mp4" type="video/mp4"/>
+Your browser does not support HTML video.
+</video>
+</section>
+<section aria-labelledby="method-heading" id="method">
+<h2 id="method-heading">Method</h2>
+<p>HOPD combines distribution feedback in the teacher's space with Additive Jump Backpropagation (AJB) through the student trajectory.</p>
+<figure class="method-block"><div class="method-figure"><img alt="Overview of the HOPD framework" class="framework" fetchpriority="high" height="849" loading="eager" src="assets/framework.png" width="2800"/></div><figcaption class="method-description">The student generates samples with its own multi-step sampler. A fixed differentiable codec bridge maps student outputs into the teacher’s latent space, where an auxiliary fake scorer tracks the student distribution. Teacher–fake feedback is evaluated on the AJB reconstruction and passes back through the bridge to update the student. At inference, only the student sampler and decoder are needed.</figcaption></figure>
+<h3 class="subheading">Additive Jump Backpropagation</h3>
+<figure class="method-block"><div class="method-figure ajb-panel"><img alt="AJB reconstruction and backpropagation" class="ajb" fetchpriority="high" height="951" loading="eager" src="assets/ajb.png" width="1801"/></div><figcaption class="method-description">AJB selects a few states from a student rollout and sums their interval-weighted velocity displacements to reconstruct the output. The red paths carry shared output feedback to each selected velocity evaluation, while the gray rollout remains detached. Replaying these evaluations independently retains only one student evaluation graph at a time, separating the backward budget from the rollout length.</figcaption></figure>
+</section>
+<section aria-labelledby="video-720p-heading" id="video-720p">
+<h2 id="video-720p-heading">Video Distillation · 720p</h2>
+<p><strong>Wan2.1-1.3B</strong> before and after HOPD from <strong>LTX-2.5</strong>, shown at 720p.</p>
+<div aria-label="720p student model" class="teacher-tabs model-switch" role="group"><button aria-pressed="false" data-version-choice="init" type="button"><span class="model-name">Wan2.1-1.3B</span><small>Init</small></button><button aria-pressed="true" data-version-choice="hopd" type="button"><span class="model-name">Wan2.1-1.3B</span><small>HOPD</small></button></div><div class="video-stage">
+
+
+
+
+
+
+
+<article aria-label="720p video 1" class="video-sample" data-fps="24" id="video-sample-1">
+<div class="video-cell"><video aria-label="Wan2.1-1.3B HOPD from LTX-2.5" data-preview="preview-9" data-src="assets/video-720p/P037-hopd.mp4" data-version="hopd" height="720" loop="" muted="" playsinline="" poster="assets/previews/video-720p-P037-hopd.jpg" preload="auto" src="assets/video-720p/P037-hopd.mp4" width="1280"></video><video aria-label="Wan2.1-1.3B Init" data-preview="preview-10" data-src="assets/video-720p/P037-initial.mp4" data-version="init" height="720" hidden="" loop="" muted="" playsinline="" poster="assets/previews/video-720p-P037-initial.jpg" preload="none" width="1280"></video></div>
+<div class="video-toolbar">
+<button aria-label="Play or pause 720p video 1" class="group-play" type="button">Play</button>
+<input aria-label="Playback position for 720p video 1" class="group-progress" max="100" min="0" step="0.1" type="range" value="0"/>
+<span class="video-status" role="status"></span>
+</div>
+</article><article aria-label="720p video 2" class="video-sample" data-fps="24" hidden="" id="video-sample-2">
+<div class="video-cell"><video aria-label="Wan2.1-1.3B HOPD from LTX-2.5" data-preview="preview-7" data-src="assets/video-720p/P035-hopd.mp4" data-version="hopd" height="720" loop="" muted="" playsinline="" poster="assets/previews/video-720p-P035-hopd.jpg" preload="none" width="1280"></video><video aria-label="Wan2.1-1.3B Init" data-preview="preview-8" data-src="assets/video-720p/P035-initial.mp4" data-version="init" height="720" hidden="" loop="" muted="" playsinline="" poster="assets/previews/video-720p-P035-initial.jpg" preload="none" width="1280"></video></div>
+<div class="video-toolbar">
+<button aria-label="Play or pause 720p video 2" class="group-play" type="button">Play</button>
+<input aria-label="Playback position for 720p video 2" class="group-progress" max="100" min="0" step="0.1" type="range" value="0"/>
+<span class="video-status" role="status"></span>
+</div>
+</article><article aria-label="720p video 3" class="video-sample" data-fps="24" hidden="" id="video-sample-3">
+<div class="video-cell"><video aria-label="Wan2.1-1.3B HOPD from LTX-2.5" data-preview="preview-1" data-src="assets/video-720p/P016-hopd.mp4" data-version="hopd" height="720" loop="" muted="" playsinline="" poster="assets/previews/video-720p-P016-hopd.jpg" preload="none" width="1280"></video><video aria-label="Wan2.1-1.3B Init" data-preview="preview-2" data-src="assets/video-720p/P016-initial.mp4" data-version="init" height="720" hidden="" loop="" muted="" playsinline="" poster="assets/previews/video-720p-P016-initial.jpg" preload="none" width="1280"></video></div>
+<div class="video-toolbar">
+<button aria-label="Play or pause 720p video 3" class="group-play" type="button">Play</button>
+<input aria-label="Playback position for 720p video 3" class="group-progress" max="100" min="0" step="0.1" type="range" value="0"/>
+<span class="video-status" role="status"></span>
+</div>
+</article><article aria-label="720p video 4" class="video-sample" data-fps="24" hidden="" id="video-sample-4">
+<div class="video-cell"><video aria-label="Wan2.1-1.3B HOPD from LTX-2.5" data-preview="preview-3" data-src="assets/video-720p/P032-hopd.mp4" data-version="hopd" height="720" loop="" muted="" playsinline="" poster="assets/previews/video-720p-P032-hopd.jpg" preload="none" width="1280"></video><video aria-label="Wan2.1-1.3B Init" data-preview="preview-4" data-src="assets/video-720p/P032-initial.mp4" data-version="init" height="720" hidden="" loop="" muted="" playsinline="" poster="assets/previews/video-720p-P032-initial.jpg" preload="none" width="1280"></video></div>
+<div class="video-toolbar">
+<button aria-label="Play or pause 720p video 4" class="group-play" type="button">Play</button>
+<input aria-label="Playback position for 720p video 4" class="group-progress" max="100" min="0" step="0.1" type="range" value="0"/>
+<span class="video-status" role="status"></span>
+</div>
+</article><article aria-label="720p video 5" class="video-sample" data-fps="24" hidden="" id="video-sample-5">
+<div class="video-cell"><video aria-label="Wan2.1-1.3B HOPD from LTX-2.5" data-preview="preview-5" data-src="assets/video-720p/P033-hopd.mp4" data-version="hopd" height="720" loop="" muted="" playsinline="" poster="assets/previews/video-720p-P033-hopd.jpg" preload="none" width="1280"></video><video aria-label="Wan2.1-1.3B Init" data-preview="preview-6" data-src="assets/video-720p/P033-initial.mp4" data-version="init" height="720" hidden="" loop="" muted="" playsinline="" poster="assets/previews/video-720p-P033-initial.jpg" preload="none" width="1280"></video></div>
+<div class="video-toolbar">
+<button aria-label="Play or pause 720p video 5" class="group-play" type="button">Play</button>
+<input aria-label="Playback position for 720p video 5" class="group-progress" max="100" min="0" step="0.1" type="range" value="0"/>
+<span class="video-status" role="status"></span>
+</div>
+</article><article aria-label="720p video 6" class="video-sample" data-fps="24" hidden="" id="video-sample-6">
+<div class="video-cell"><video aria-label="Wan2.1-1.3B HOPD from LTX-2.5" data-preview="preview-11" data-src="assets/video-720p/P039-hopd.mp4" data-version="hopd" height="720" loop="" muted="" playsinline="" poster="assets/previews/video-720p-P039-hopd.jpg" preload="none" width="1280"></video><video aria-label="Wan2.1-1.3B Init" data-preview="preview-12" data-src="assets/video-720p/P039-initial.mp4" data-version="init" height="720" hidden="" loop="" muted="" playsinline="" poster="assets/previews/video-720p-P039-initial.jpg" preload="none" width="1280"></video></div>
+<div class="video-toolbar">
+<button aria-label="Play or pause 720p video 6" class="group-play" type="button">Play</button>
+<input aria-label="Playback position for 720p video 6" class="group-progress" max="100" min="0" step="0.1" type="range" value="0"/>
+<span class="video-status" role="status"></span>
+</div>
+</article><article aria-label="720p video 7" class="video-sample" data-fps="24" hidden="" id="video-sample-7">
+<div class="video-cell"><video aria-label="Wan2.1-1.3B HOPD from LTX-2.5" data-preview="preview-13" data-src="assets/video-720p/P041-hopd.mp4" data-version="hopd" height="720" loop="" muted="" playsinline="" poster="assets/previews/video-720p-P041-hopd.jpg" preload="none" width="1280"></video><video aria-label="Wan2.1-1.3B Init" data-preview="preview-14" data-src="assets/video-720p/P041-initial.mp4" data-version="init" height="720" hidden="" loop="" muted="" playsinline="" poster="assets/previews/video-720p-P041-initial.jpg" preload="none" width="1280"></video></div>
+<div class="video-toolbar">
+<button aria-label="Play or pause 720p video 7" class="group-play" type="button">Play</button>
+<input aria-label="Playback position for 720p video 7" class="group-progress" max="100" min="0" step="0.1" type="range" value="0"/>
+<span class="video-status" role="status"></span>
+</div>
+</article><article aria-label="720p video 8" class="video-sample" data-fps="24" hidden="" id="video-sample-8">
+<div class="video-cell"><video aria-label="Wan2.1-1.3B HOPD from LTX-2.5" data-preview="preview-15" data-src="assets/video-720p/P046-hopd.mp4" data-version="hopd" height="720" loop="" muted="" playsinline="" poster="assets/previews/video-720p-P046-hopd.jpg" preload="none" width="1280"></video><video aria-label="Wan2.1-1.3B Init" data-preview="preview-16" data-src="assets/video-720p/P046-initial.mp4" data-version="init" height="720" hidden="" loop="" muted="" playsinline="" poster="assets/previews/video-720p-P046-initial.jpg" preload="none" width="1280"></video></div>
+<div class="video-toolbar">
+<button aria-label="Play or pause 720p video 8" class="group-play" type="button">Play</button>
+<input aria-label="Playback position for 720p video 8" class="group-progress" max="100" min="0" step="0.1" type="range" value="0"/>
+<span class="video-status" role="status"></span>
+</div>
+</article></div><div aria-label="Choose a 720p video" class="video-thumbnails" role="group"><button aria-controls="video-sample-1" aria-label="Play 720p sample 1" aria-pressed="true" class="video-thumbnail" type="button"><img alt="" data-preview="preview-9" data-version="hopd" height="720" loading="eager" src="assets/previews/video-720p-P037-hopd.jpg" width="1280"/><img alt="" data-preview="preview-10" data-version="init" height="720" hidden="" loading="eager" src="assets/previews/video-720p-P037-initial.jpg" width="1280"/></button><button aria-controls="video-sample-2" aria-label="Play 720p sample 2" aria-pressed="false" class="video-thumbnail" type="button"><img alt="" data-preview="preview-7" data-version="hopd" height="720" loading="eager" src="assets/previews/video-720p-P035-hopd.jpg" width="1280"/><img alt="" data-preview="preview-8" data-version="init" height="720" hidden="" loading="eager" src="assets/previews/video-720p-P035-initial.jpg" width="1280"/></button><button aria-controls="video-sample-3" aria-label="Play 720p sample 3" aria-pressed="false" class="video-thumbnail" type="button"><img alt="" data-preview="preview-1" data-version="hopd" height="720" loading="eager" src="assets/previews/video-720p-P016-hopd.jpg" width="1280"/><img alt="" data-preview="preview-2" data-version="init" height="720" hidden="" loading="eager" src="assets/previews/video-720p-P016-initial.jpg" width="1280"/></button><button aria-controls="video-sample-4" aria-label="Play 720p sample 4" aria-pressed="false" class="video-thumbnail" type="button"><img alt="" data-preview="preview-3" data-version="hopd" height="720" loading="eager" src="assets/previews/video-720p-P032-hopd.jpg" width="1280"/><img alt="" data-preview="preview-4" data-version="init" height="720" hidden="" loading="eager" src="assets/previews/video-720p-P032-initial.jpg" width="1280"/></button><button aria-controls="video-sample-5" aria-label="Play 720p sample 5" aria-pressed="false" class="video-thumbnail" type="button"><img alt="" data-preview="preview-5" data-version="hopd" height="720" loading="eager" src="assets/previews/video-720p-P033-hopd.jpg" width="1280"/><img alt="" data-preview="preview-6" data-version="init" height="720" hidden="" loading="eager" src="assets/previews/video-720p-P033-initial.jpg" width="1280"/></button><button aria-controls="video-sample-6" aria-label="Play 720p sample 6" aria-pressed="false" class="video-thumbnail" type="button"><img alt="" data-preview="preview-11" data-version="hopd" height="720" loading="eager" src="assets/previews/video-720p-P039-hopd.jpg" width="1280"/><img alt="" data-preview="preview-12" data-version="init" height="720" hidden="" loading="eager" src="assets/previews/video-720p-P039-initial.jpg" width="1280"/></button><button aria-controls="video-sample-7" aria-label="Play 720p sample 7" aria-pressed="false" class="video-thumbnail" type="button"><img alt="" data-preview="preview-13" data-version="hopd" height="720" loading="eager" src="assets/previews/video-720p-P041-hopd.jpg" width="1280"/><img alt="" data-preview="preview-14" data-version="init" height="720" hidden="" loading="eager" src="assets/previews/video-720p-P041-initial.jpg" width="1280"/></button><button aria-controls="video-sample-8" aria-label="Play 720p sample 8" aria-pressed="false" class="video-thumbnail" type="button"><img alt="" data-preview="preview-15" data-version="hopd" height="720" loading="eager" src="assets/previews/video-720p-P046-hopd.jpg" width="1280"/><img alt="" data-preview="preview-16" data-version="init" height="720" hidden="" loading="eager" src="assets/previews/video-720p-P046-initial.jpg" width="1280"/></button></div>
+</section><section aria-labelledby="video-benchmark-heading" id="video-benchmark">
+<h2 id="video-benchmark-heading">Video Distillation · VBench</h2>
+<p>The same <strong>Wan2.1-1.3B</strong> initialization is compared with each teacher and its HOPD student.</p>
+<div aria-label="Teacher" class="teacher-tabs" role="tablist">
+<button aria-controls="benchmark-examples" aria-selected="false" data-teacher="wan14b" id="tab-wan14b" role="tab" tabindex="-1" type="button">Wan2.1-14B teacher</button>
+<button aria-controls="benchmark-examples" aria-selected="true" data-teacher="ltx" id="tab-ltx" role="tab" type="button">LTX-2.5 teacher</button>
+</div>
+<div aria-hidden="true" class="comparison-head"><span><span class="model-name">Wan2.1-1.3B</span><small>Init</small></span><span><span class="model-name">Wan2.1-1.3B</span><small>HOPD</small></span><span><span class="teacher-heading">LTX-2.5</span><small>Teacher</small></span></div>
+<div aria-labelledby="tab-ltx" id="benchmark-examples" role="tabpanel">
+<article aria-label="Video Distillation: VBench comparison 1" class="video-group" data-fps="16">
+<div class="video-toolbar">
+<button class="group-play" type="button">Play comparison</button>
+<button class="group-restart" type="button">Restart</button>
+<input aria-label="Playback position for Video Distillation: VBench comparison 1" class="group-progress" max="100" min="0" step="0.1" type="range" value="0"/>
+<span class="video-status" role="status"></span>
+</div>
+<div aria-label="Video Distillation: VBench comparison videos" class="video-scroll" role="region" tabindex="0">
+<div class="video-row three-models"><div class="video-cell" data-branch="ltx">
+<h3 class="sr-only">Init: Wan2.1-1.3B</h3>
+<video aria-label="Init: Wan2.1-1.3B" data-preview="ltx-init-V0285" data-src="assets/video-benchmark/V0285-initial.mp4" height="256" muted="" playsinline="" poster="assets/previews/video-benchmark-V0285-initial.jpg" preload="none" width="448"></video>
+</div>
+<div class="video-cell" data-branch="wan14b" hidden="">
+<h3 class="sr-only">Init: Wan2.1-1.3B</h3>
+<video aria-label="Init: Wan2.1-1.3B" data-preview="preview-76" data-src="assets/video-benchmark/02-init.mp4" height="256" muted="" playsinline="" poster="assets/previews/preview-76.jpg" preload="none" width="448"></video>
+</div><div class="video-cell" data-branch="wan14b" hidden="">
+<h3 class="sr-only">Wan2.1-1.3B HOPD from Wan2.1-14B</h3>
+<video aria-label="HOPD from Wan2.1-14B" data-preview="preview-79" data-src="assets/video-benchmark/02-hopd-wan14b.mp4" height="256" muted="" playsinline="" poster="assets/previews/preview-79.jpg" preload="none" width="448"></video>
+</div><div class="video-cell" data-branch="ltx">
+<h3 class="sr-only">Wan2.1-1.3B HOPD from LTX-2.5</h3>
+<video aria-label="HOPD from LTX-2.5" data-preview="preview-80" data-src="assets/video-benchmark/V0285-hopd.mp4" height="256" muted="" playsinline="" poster="assets/previews/video-benchmark-V0285-hopd.jpg" preload="none" width="448"></video>
+</div><div class="video-cell" data-branch="wan14b" hidden="">
+<h3 class="sr-only">Teacher: Wan2.1-14B</h3>
+<video aria-label="Teacher: Wan2.1-14B" data-preview="preview-77" data-src="assets/video-benchmark/02-wan14b.mp4" height="384" muted="" playsinline="" poster="assets/previews/preview-77.jpg" preload="none" width="672"></video>
+</div><div class="video-cell" data-branch="ltx">
+<h3 class="sr-only">Teacher: LTX-2.5</h3>
+<video aria-label="Teacher: LTX-2.5" data-preview="preview-78" data-src="assets/video-benchmark/V0285-teacher.mp4" height="384" muted="" playsinline="" poster="assets/previews/video-benchmark-V0285-teacher.jpg" preload="none" width="672"></video>
+</div></div>
+</div>
+</article><article aria-label="Video Distillation: VBench comparison 2" class="video-group" data-fps="16">
+<div class="video-toolbar">
+<button class="group-play" type="button">Play comparison</button>
+<button class="group-restart" type="button">Restart</button>
+<input aria-label="Playback position for Video Distillation: VBench comparison 2" class="group-progress" max="100" min="0" step="0.1" type="range" value="0"/>
+<span class="video-status" role="status"></span>
+</div>
+<div aria-label="Video Distillation: VBench comparison videos" class="video-scroll" role="region" tabindex="0">
+<div class="video-row three-models"><div class="video-cell" data-branch="ltx">
+<h3 class="sr-only">Init: Wan2.1-1.3B</h3>
+<video aria-label="Init: Wan2.1-1.3B" data-preview="ltx-init-V0307" data-src="assets/video-benchmark/V0307-initial.mp4" height="256" muted="" playsinline="" poster="assets/previews/video-benchmark-V0307-initial.jpg" preload="none" width="448"></video>
+</div>
+<div class="video-cell" data-branch="wan14b" hidden="">
+<h3 class="sr-only">Init: Wan2.1-1.3B</h3>
+<video aria-label="Init: Wan2.1-1.3B" data-preview="preview-81" data-src="assets/video-benchmark/01-init.mp4" height="256" muted="" playsinline="" poster="assets/previews/preview-81.jpg" preload="none" width="448"></video>
+</div><div class="video-cell" data-branch="wan14b" hidden="">
+<h3 class="sr-only">Wan2.1-1.3B HOPD from Wan2.1-14B</h3>
+<video aria-label="HOPD from Wan2.1-14B" data-preview="preview-84" data-src="assets/video-benchmark/01-hopd-wan14b.mp4" height="256" muted="" playsinline="" poster="assets/previews/preview-84.jpg" preload="none" width="448"></video>
+</div><div class="video-cell" data-branch="ltx">
+<h3 class="sr-only">Wan2.1-1.3B HOPD from LTX-2.5</h3>
+<video aria-label="HOPD from LTX-2.5" data-preview="preview-85" data-src="assets/video-benchmark/V0307-hopd.mp4" height="256" muted="" playsinline="" poster="assets/previews/video-benchmark-V0307-hopd.jpg" preload="none" width="448"></video>
+</div><div class="video-cell" data-branch="wan14b" hidden="">
+<h3 class="sr-only">Teacher: Wan2.1-14B</h3>
+<video aria-label="Teacher: Wan2.1-14B" data-preview="preview-82" data-src="assets/video-benchmark/01-wan14b.mp4" height="384" muted="" playsinline="" poster="assets/previews/preview-82.jpg" preload="none" width="672"></video>
+</div><div class="video-cell" data-branch="ltx">
+<h3 class="sr-only">Teacher: LTX-2.5</h3>
+<video aria-label="Teacher: LTX-2.5" data-preview="preview-83" data-src="assets/video-benchmark/V0307-teacher.mp4" height="384" muted="" playsinline="" poster="assets/previews/video-benchmark-V0307-teacher.jpg" preload="none" width="672"></video>
+</div></div>
+</div>
+</article><article aria-label="Video Distillation: VBench comparison 3" class="video-group" data-fps="16">
+<div class="video-toolbar">
+<button class="group-play" type="button">Play comparison</button>
+<button class="group-restart" type="button">Restart</button>
+<input aria-label="Playback position for Video Distillation: VBench comparison 3" class="group-progress" max="100" min="0" step="0.1" type="range" value="0"/>
+<span class="video-status" role="status"></span>
+</div>
+<div aria-label="Video Distillation: VBench comparison videos" class="video-scroll" role="region" tabindex="0">
+<div class="video-row three-models"><div class="video-cell" data-branch="ltx">
+<h3 class="sr-only">Init: Wan2.1-1.3B</h3>
+<video aria-label="Init: Wan2.1-1.3B" data-preview="ltx-init-V0692" data-src="assets/video-benchmark/V0692-initial.mp4" height="256" muted="" playsinline="" poster="assets/previews/video-benchmark-V0692-initial.jpg" preload="none" width="448"></video>
+</div>
+<div class="video-cell" data-branch="wan14b" hidden="">
+<h3 class="sr-only">Init: Wan2.1-1.3B</h3>
+<video aria-label="Init: Wan2.1-1.3B" data-preview="preview-86" data-src="assets/video-benchmark/06-init.mp4" height="256" muted="" playsinline="" poster="assets/previews/preview-86.jpg" preload="none" width="448"></video>
+</div><div class="video-cell" data-branch="wan14b" hidden="">
+<h3 class="sr-only">Wan2.1-1.3B HOPD from Wan2.1-14B</h3>
+<video aria-label="HOPD from Wan2.1-14B" data-preview="preview-89" data-src="assets/video-benchmark/06-hopd-wan14b.mp4" height="256" muted="" playsinline="" poster="assets/previews/preview-89.jpg" preload="none" width="448"></video>
+</div><div class="video-cell" data-branch="ltx">
+<h3 class="sr-only">Wan2.1-1.3B HOPD from LTX-2.5</h3>
+<video aria-label="HOPD from LTX-2.5" data-preview="preview-90" data-src="assets/video-benchmark/V0692-hopd.mp4" height="256" muted="" playsinline="" poster="assets/previews/video-benchmark-V0692-hopd.jpg" preload="none" width="448"></video>
+</div><div class="video-cell" data-branch="wan14b" hidden="">
+<h3 class="sr-only">Teacher: Wan2.1-14B</h3>
+<video aria-label="Teacher: Wan2.1-14B" data-preview="preview-87" data-src="assets/video-benchmark/06-wan14b.mp4" height="384" muted="" playsinline="" poster="assets/previews/preview-87.jpg" preload="none" width="672"></video>
+</div><div class="video-cell" data-branch="ltx">
+<h3 class="sr-only">Teacher: LTX-2.5</h3>
+<video aria-label="Teacher: LTX-2.5" data-preview="preview-88" data-src="assets/video-benchmark/V0692-teacher.mp4" height="384" muted="" playsinline="" poster="assets/previews/video-benchmark-V0692-teacher.jpg" preload="none" width="672"></video>
+</div></div>
+</div>
+</article><article aria-label="Video Distillation: VBench comparison 4" class="video-group" data-fps="16">
+<div class="video-toolbar">
+<button class="group-play" type="button">Play comparison</button>
+<button class="group-restart" type="button">Restart</button>
+<input aria-label="Playback position for Video Distillation: VBench comparison 4" class="group-progress" max="100" min="0" step="0.1" type="range" value="0"/>
+<span class="video-status" role="status"></span>
+</div>
+<div aria-label="Video Distillation: VBench comparison videos" class="video-scroll" role="region" tabindex="0">
+<div class="video-row three-models"><div class="video-cell" data-branch="ltx">
+<h3 class="sr-only">Init: Wan2.1-1.3B</h3>
+<video aria-label="Init: Wan2.1-1.3B" data-preview="ltx-init-V0738" data-src="assets/video-benchmark/V0738-initial.mp4" height="256" muted="" playsinline="" poster="assets/previews/video-benchmark-V0738-initial.jpg" preload="none" width="448"></video>
+</div>
+<div class="video-cell" data-branch="wan14b" hidden="">
+<h3 class="sr-only">Init: Wan2.1-1.3B</h3>
+<video aria-label="Init: Wan2.1-1.3B" data-preview="preview-91" data-src="assets/video-benchmark/03-init.mp4" height="256" muted="" playsinline="" poster="assets/previews/preview-91.jpg" preload="none" width="448"></video>
+</div><div class="video-cell" data-branch="wan14b" hidden="">
+<h3 class="sr-only">Wan2.1-1.3B HOPD from Wan2.1-14B</h3>
+<video aria-label="HOPD from Wan2.1-14B" data-preview="preview-94" data-src="assets/video-benchmark/03-hopd-wan14b.mp4" height="256" muted="" playsinline="" poster="assets/previews/preview-94.jpg" preload="none" width="448"></video>
+</div><div class="video-cell" data-branch="ltx">
+<h3 class="sr-only">Wan2.1-1.3B HOPD from LTX-2.5</h3>
+<video aria-label="HOPD from LTX-2.5" data-preview="preview-95" data-src="assets/video-benchmark/V0738-hopd.mp4" height="256" muted="" playsinline="" poster="assets/previews/video-benchmark-V0738-hopd.jpg" preload="none" width="448"></video>
+</div><div class="video-cell" data-branch="wan14b" hidden="">
+<h3 class="sr-only">Teacher: Wan2.1-14B</h3>
+<video aria-label="Teacher: Wan2.1-14B" data-preview="preview-92" data-src="assets/video-benchmark/03-wan14b.mp4" height="384" muted="" playsinline="" poster="assets/previews/preview-92.jpg" preload="none" width="672"></video>
+</div><div class="video-cell" data-branch="ltx">
+<h3 class="sr-only">Teacher: LTX-2.5</h3>
+<video aria-label="Teacher: LTX-2.5" data-preview="preview-93" data-src="assets/video-benchmark/V0738-teacher.mp4" height="384" muted="" playsinline="" poster="assets/previews/video-benchmark-V0738-teacher.jpg" preload="none" width="672"></video>
+</div></div>
+</div>
+</article><article aria-label="Video Distillation: VBench comparison 5" class="video-group" data-fps="16">
+<div class="video-toolbar">
+<button class="group-play" type="button">Play comparison</button>
+<button class="group-restart" type="button">Restart</button>
+<input aria-label="Playback position for Video Distillation: VBench comparison 5" class="group-progress" max="100" min="0" step="0.1" type="range" value="0"/>
+<span class="video-status" role="status"></span>
+</div>
+<div aria-label="Video Distillation: VBench comparison videos" class="video-scroll" role="region" tabindex="0">
+<div class="video-row three-models"><div class="video-cell" data-branch="ltx">
+<h3 class="sr-only">Init: Wan2.1-1.3B</h3>
+<video aria-label="Init: Wan2.1-1.3B" data-preview="ltx-init-V0742" data-src="assets/video-benchmark/V0742-initial.mp4" height="256" muted="" playsinline="" poster="assets/previews/video-benchmark-V0742-initial.jpg" preload="none" width="448"></video>
+</div>
+<div class="video-cell" data-branch="wan14b" hidden="">
+<h3 class="sr-only">Init: Wan2.1-1.3B</h3>
+<video aria-label="Init: Wan2.1-1.3B" data-preview="preview-96" data-src="assets/video-benchmark/04-init.mp4" height="256" muted="" playsinline="" poster="assets/previews/preview-96.jpg" preload="none" width="448"></video>
+</div><div class="video-cell" data-branch="wan14b" hidden="">
+<h3 class="sr-only">Wan2.1-1.3B HOPD from Wan2.1-14B</h3>
+<video aria-label="HOPD from Wan2.1-14B" data-preview="preview-99" data-src="assets/video-benchmark/04-hopd-wan14b.mp4" height="256" muted="" playsinline="" poster="assets/previews/preview-99.jpg" preload="none" width="448"></video>
+</div><div class="video-cell" data-branch="ltx">
+<h3 class="sr-only">Wan2.1-1.3B HOPD from LTX-2.5</h3>
+<video aria-label="HOPD from LTX-2.5" data-preview="preview-100" data-src="assets/video-benchmark/V0742-hopd.mp4" height="256" muted="" playsinline="" poster="assets/previews/video-benchmark-V0742-hopd.jpg" preload="none" width="448"></video>
+</div><div class="video-cell" data-branch="wan14b" hidden="">
+<h3 class="sr-only">Teacher: Wan2.1-14B</h3>
+<video aria-label="Teacher: Wan2.1-14B" data-preview="preview-97" data-src="assets/video-benchmark/04-wan14b.mp4" height="384" muted="" playsinline="" poster="assets/previews/preview-97.jpg" preload="none" width="672"></video>
+</div><div class="video-cell" data-branch="ltx">
+<h3 class="sr-only">Teacher: LTX-2.5</h3>
+<video aria-label="Teacher: LTX-2.5" data-preview="preview-98" data-src="assets/video-benchmark/V0742-teacher.mp4" height="384" muted="" playsinline="" poster="assets/previews/video-benchmark-V0742-teacher.jpg" preload="none" width="672"></video>
+</div></div>
+</div>
+</article><article aria-label="Video Distillation: VBench comparison 6" class="video-group" data-fps="16">
+<div class="video-toolbar">
+<button class="group-play" type="button">Play comparison</button>
+<button class="group-restart" type="button">Restart</button>
+<input aria-label="Playback position for Video Distillation: VBench comparison 6" class="group-progress" max="100" min="0" step="0.1" type="range" value="0"/>
+<span class="video-status" role="status"></span>
+</div>
+<div aria-label="Video Distillation: VBench comparison videos" class="video-scroll" role="region" tabindex="0">
+<div class="video-row three-models"><div class="video-cell" data-branch="ltx">
+<h3 class="sr-only">Init: Wan2.1-1.3B</h3>
+<video aria-label="Init: Wan2.1-1.3B" data-preview="ltx-init-V0763" data-src="assets/video-benchmark/V0763-initial.mp4" height="256" muted="" playsinline="" poster="assets/previews/video-benchmark-V0763-initial.jpg" preload="none" width="448"></video>
+</div>
+<div class="video-cell" data-branch="wan14b" hidden="">
+<h3 class="sr-only">Init: Wan2.1-1.3B</h3>
+<video aria-label="Init: Wan2.1-1.3B" data-preview="preview-101" data-src="assets/video-benchmark/05-init.mp4" height="256" muted="" playsinline="" poster="assets/previews/preview-101.jpg" preload="none" width="448"></video>
+</div><div class="video-cell" data-branch="wan14b" hidden="">
+<h3 class="sr-only">Wan2.1-1.3B HOPD from Wan2.1-14B</h3>
+<video aria-label="HOPD from Wan2.1-14B" data-preview="preview-104" data-src="assets/video-benchmark/05-hopd-wan14b.mp4" height="256" muted="" playsinline="" poster="assets/previews/preview-104.jpg" preload="none" width="448"></video>
+</div><div class="video-cell" data-branch="ltx">
+<h3 class="sr-only">Wan2.1-1.3B HOPD from LTX-2.5</h3>
+<video aria-label="HOPD from LTX-2.5" data-preview="preview-105" data-src="assets/video-benchmark/V0763-hopd.mp4" height="256" muted="" playsinline="" poster="assets/previews/video-benchmark-V0763-hopd.jpg" preload="none" width="448"></video>
+</div><div class="video-cell" data-branch="wan14b" hidden="">
+<h3 class="sr-only">Teacher: Wan2.1-14B</h3>
+<video aria-label="Teacher: Wan2.1-14B" data-preview="preview-102" data-src="assets/video-benchmark/05-wan14b.mp4" height="384" muted="" playsinline="" poster="assets/previews/preview-102.jpg" preload="none" width="672"></video>
+</div><div class="video-cell" data-branch="ltx">
+<h3 class="sr-only">Teacher: LTX-2.5</h3>
+<video aria-label="Teacher: LTX-2.5" data-preview="preview-103" data-src="assets/video-benchmark/V0763-teacher.mp4" height="384" muted="" playsinline="" poster="assets/previews/video-benchmark-V0763-teacher.jpg" preload="none" width="672"></video>
+</div></div>
+</div>
+</article></div>
+</section>
+<section aria-labelledby="image-distillation-heading" id="image-distillation">
+<h2 id="image-distillation-heading">Image Distillation</h2>
+<p><strong>SD3.5 Medium</strong> before and after HOPD, with <strong>MOSS-Image-SFT</strong> as the teacher.</p>
+<div class="image-carousel-tools"><div class="image-pagination"><button aria-controls="image-carousel" aria-label="Previous image page" class="image-previous" type="button"><span aria-hidden="true" class="arrow-icon">‹</span><span>Previous</span></button><span class="image-page-status" role="status">Page 1 of 4</span><button aria-controls="image-carousel" aria-label="Next image page" class="image-next" type="button"><span aria-hidden="true" class="arrow-icon">›</span><span>Next</span></button></div><div aria-hidden="true" class="comparison-head"><span><span class="model-name">SD3.5 Medium</span><small>Init</small></span><span><span class="model-name">SD3.5 Medium</span><small>HOPD</small></span><span><span class="teacher-name">MOSS-Image-SFT</span><small>Teacher</small></span></div></div>
+<div aria-label="Image distillation comparisons" aria-roledescription="carousel" class="image-carousel" id="image-carousel" role="region" tabindex="0"><div aria-hidden="false" aria-label="Page 1 of 4" aria-roledescription="slide" class="image-gallery image-page is-active" id="image-page-1" role="group"><article aria-label="Image distillation comparison 1" class="image-case">
+<div class="image-panel">
+<img alt="SD3.5 Medium Init" data-full-src="assets/image-distillation/V01-init.jpg" data-preview="moss-V01-init" height="896" loading="eager" src="assets/image-distillation/V01-init.jpg" width="1184"/>
+</div>
+<div class="image-panel">
+<img alt="SD3.5 Medium HOPD" data-full-src="assets/image-distillation/V01-hopd.jpg" data-preview="moss-V01-hopd" height="896" loading="eager" src="assets/image-distillation/V01-hopd.jpg" width="1184"/>
+</div>
+<div class="image-panel">
+<img alt="MOSS-Image-SFT Teacher" data-full-src="assets/image-distillation/V01-teacher.jpg" data-preview="moss-V01-teacher" height="896" loading="eager" src="assets/image-distillation/V01-teacher.jpg" width="1184"/>
+</div>
+</article><article aria-label="Image distillation comparison 2" class="image-case">
+<div class="image-panel">
+<img alt="SD3.5 Medium Init" data-full-src="assets/image-distillation/I01-init.jpg" data-preview="moss-I01-init" height="1184" loading="eager" src="assets/image-distillation/I01-init.jpg" width="896"/>
+</div>
+<div class="image-panel">
+<img alt="SD3.5 Medium HOPD" data-full-src="assets/image-distillation/I01-hopd.jpg" data-preview="moss-I01-hopd" height="1184" loading="eager" src="assets/image-distillation/I01-hopd.jpg" width="896"/>
+</div>
+<div class="image-panel">
+<img alt="MOSS-Image-SFT Teacher" data-full-src="assets/image-distillation/I01-teacher.jpg" data-preview="moss-I01-teacher" height="1184" loading="eager" src="assets/image-distillation/I01-teacher.jpg" width="896"/>
+</div>
+</article><article aria-label="Image distillation comparison 3" class="image-case">
+<div class="image-panel">
+<img alt="SD3.5 Medium Init" data-full-src="assets/image-distillation/V12-init.jpg" data-preview="moss-V12-init" height="1024" loading="eager" src="assets/image-distillation/V12-init.jpg" width="1024"/>
+</div>
+<div class="image-panel">
+<img alt="SD3.5 Medium HOPD" data-full-src="assets/image-distillation/V12-hopd.jpg" data-preview="moss-V12-hopd" height="1024" loading="eager" src="assets/image-distillation/V12-hopd.jpg" width="1024"/>
+</div>
+<div class="image-panel">
+<img alt="MOSS-Image-SFT Teacher" data-full-src="assets/image-distillation/V12-teacher.jpg" data-preview="moss-V12-teacher" height="1024" loading="eager" src="assets/image-distillation/V12-teacher.jpg" width="1024"/>
+</div>
+</article><article aria-label="Image distillation comparison 4" class="image-case">
+<div class="image-panel">
+<img alt="SD3.5 Medium Init" data-full-src="assets/image-distillation/P43-init.jpg" data-preview="moss-P43-init" height="1184" loading="eager" src="assets/image-distillation/P43-init.jpg" width="896"/>
+</div>
+<div class="image-panel">
+<img alt="SD3.5 Medium HOPD" data-full-src="assets/image-distillation/P43-hopd.jpg" data-preview="moss-P43-hopd" height="1184" loading="eager" src="assets/image-distillation/P43-hopd.jpg" width="896"/>
+</div>
+<div class="image-panel">
+<img alt="MOSS-Image-SFT Teacher" data-full-src="assets/image-distillation/P43-teacher.jpg" data-preview="moss-P43-teacher" height="1184" loading="eager" src="assets/image-distillation/P43-teacher.jpg" width="896"/>
+</div>
+</article></div><div aria-hidden="true" aria-label="Page 2 of 4" aria-roledescription="slide" class="image-gallery image-page" id="image-page-2" inert="" role="group"><article aria-label="Image distillation comparison 5" class="image-case">
+<div class="image-panel">
+<img alt="SD3.5 Medium Init" data-full-src="assets/image-distillation/V18-init.jpg" data-preview="moss-V18-init" height="768" loading="eager" src="assets/image-distillation/V18-init.jpg" width="1360"/>
+</div>
+<div class="image-panel">
+<img alt="SD3.5 Medium HOPD" data-full-src="assets/image-distillation/V18-hopd.jpg" data-preview="moss-V18-hopd" height="768" loading="eager" src="assets/image-distillation/V18-hopd.jpg" width="1360"/>
+</div>
+<div class="image-panel">
+<img alt="MOSS-Image-SFT Teacher" data-full-src="assets/image-distillation/V18-teacher.jpg" data-preview="moss-V18-teacher" height="768" loading="eager" src="assets/image-distillation/V18-teacher.jpg" width="1360"/>
+</div>
+</article><article aria-label="Image distillation comparison 6" class="image-case">
+<div class="image-panel">
+<img alt="SD3.5 Medium Init" data-full-src="assets/image-distillation/P53-init.jpg" data-preview="moss-P53-init" height="1184" loading="eager" src="assets/image-distillation/P53-init.jpg" width="896"/>
+</div>
+<div class="image-panel">
+<img alt="SD3.5 Medium HOPD" data-full-src="assets/image-distillation/P53-hopd.jpg" data-preview="moss-P53-hopd" height="1184" loading="eager" src="assets/image-distillation/P53-hopd.jpg" width="896"/>
+</div>
+<div class="image-panel">
+<img alt="MOSS-Image-SFT Teacher" data-full-src="assets/image-distillation/P53-teacher.jpg" data-preview="moss-P53-teacher" height="1184" loading="eager" src="assets/image-distillation/P53-teacher.jpg" width="896"/>
+</div>
+</article><article aria-label="Image distillation comparison 7" class="image-case">
+<div class="image-panel">
+<img alt="SD3.5 Medium Init" data-full-src="assets/image-distillation/V23-init.jpg" data-preview="moss-V23-init" height="768" loading="eager" src="assets/image-distillation/V23-init.jpg" width="1360"/>
+</div>
+<div class="image-panel">
+<img alt="SD3.5 Medium HOPD" data-full-src="assets/image-distillation/V23-hopd.jpg" data-preview="moss-V23-hopd" height="768" loading="eager" src="assets/image-distillation/V23-hopd.jpg" width="1360"/>
+</div>
+<div class="image-panel">
+<img alt="MOSS-Image-SFT Teacher" data-full-src="assets/image-distillation/V23-teacher.jpg" data-preview="moss-V23-teacher" height="768" loading="eager" src="assets/image-distillation/V23-teacher.jpg" width="1360"/>
+</div>
+</article><article aria-label="Image distillation comparison 8" class="image-case">
+<div class="image-panel">
+<img alt="SD3.5 Medium Init" data-full-src="assets/image-distillation/P02-init.jpg" data-preview="moss-P02-init" height="1024" loading="eager" src="assets/image-distillation/P02-init.jpg" width="1024"/>
+</div>
+<div class="image-panel">
+<img alt="SD3.5 Medium HOPD" data-full-src="assets/image-distillation/P02-hopd.jpg" data-preview="moss-P02-hopd" height="1024" loading="eager" src="assets/image-distillation/P02-hopd.jpg" width="1024"/>
+</div>
+<div class="image-panel">
+<img alt="MOSS-Image-SFT Teacher" data-full-src="assets/image-distillation/P02-teacher.jpg" data-preview="moss-P02-teacher" height="1024" loading="eager" src="assets/image-distillation/P02-teacher.jpg" width="1024"/>
+</div>
+</article></div><div aria-hidden="true" aria-label="Page 3 of 4" aria-roledescription="slide" class="image-gallery image-page" id="image-page-3" inert="" role="group"><article aria-label="Image distillation comparison 9" class="image-case">
+<div class="image-panel">
+<img alt="SD3.5 Medium Init" data-full-src="assets/image-distillation/V10-init.jpg" data-preview="moss-V10-init" height="896" loading="eager" src="assets/image-distillation/V10-init.jpg" width="1184"/>
+</div>
+<div class="image-panel">
+<img alt="SD3.5 Medium HOPD" data-full-src="assets/image-distillation/V10-hopd.jpg" data-preview="moss-V10-hopd" height="896" loading="eager" src="assets/image-distillation/V10-hopd.jpg" width="1184"/>
+</div>
+<div class="image-panel">
+<img alt="MOSS-Image-SFT Teacher" data-full-src="assets/image-distillation/V10-teacher.jpg" data-preview="moss-V10-teacher" height="896" loading="eager" src="assets/image-distillation/V10-teacher.jpg" width="1184"/>
+</div>
+</article><article aria-label="Image distillation comparison 10" class="image-case">
+<div class="image-panel">
+<img alt="SD3.5 Medium Init" data-full-src="assets/image-distillation/I02-init.jpg" data-preview="moss-I02-init" height="1184" loading="eager" src="assets/image-distillation/I02-init.jpg" width="896"/>
+</div>
+<div class="image-panel">
+<img alt="SD3.5 Medium HOPD" data-full-src="assets/image-distillation/I02-hopd.jpg" data-preview="moss-I02-hopd" height="1184" loading="eager" src="assets/image-distillation/I02-hopd.jpg" width="896"/>
+</div>
+<div class="image-panel">
+<img alt="MOSS-Image-SFT Teacher" data-full-src="assets/image-distillation/I02-teacher.jpg" data-preview="moss-I02-teacher" height="1184" loading="eager" src="assets/image-distillation/I02-teacher.jpg" width="896"/>
+</div>
+</article><article aria-label="Image distillation comparison 11" class="image-case">
+<div class="image-panel">
+<img alt="SD3.5 Medium Init" data-full-src="assets/image-distillation/V15-init.jpg" data-preview="moss-V15-init" height="1024" loading="eager" src="assets/image-distillation/V15-init.jpg" width="1024"/>
+</div>
+<div class="image-panel">
+<img alt="SD3.5 Medium HOPD" data-full-src="assets/image-distillation/V15-hopd.jpg" data-preview="moss-V15-hopd" height="1024" loading="eager" src="assets/image-distillation/V15-hopd.jpg" width="1024"/>
+</div>
+<div class="image-panel">
+<img alt="MOSS-Image-SFT Teacher" data-full-src="assets/image-distillation/V15-teacher.jpg" data-preview="moss-V15-teacher" height="1024" loading="eager" src="assets/image-distillation/V15-teacher.jpg" width="1024"/>
+</div>
+</article><article aria-label="Image distillation comparison 12" class="image-case">
+<div class="image-panel">
+<img alt="SD3.5 Medium Init" data-full-src="assets/image-distillation/P07-init.jpg" data-preview="moss-P07-init" height="768" loading="eager" src="assets/image-distillation/P07-init.jpg" width="1360"/>
+</div>
+<div class="image-panel">
+<img alt="SD3.5 Medium HOPD" data-full-src="assets/image-distillation/P07-hopd.jpg" data-preview="moss-P07-hopd" height="768" loading="eager" src="assets/image-distillation/P07-hopd.jpg" width="1360"/>
+</div>
+<div class="image-panel">
+<img alt="MOSS-Image-SFT Teacher" data-full-src="assets/image-distillation/P07-teacher.jpg" data-preview="moss-P07-teacher" height="768" loading="eager" src="assets/image-distillation/P07-teacher.jpg" width="1360"/>
+</div>
+</article></div><div aria-hidden="true" aria-label="Page 4 of 4" aria-roledescription="slide" class="image-gallery image-page" id="image-page-4" inert="" role="group"><article aria-label="Image distillation comparison 13" class="image-case">
+<div class="image-panel">
+<img alt="SD3.5 Medium Init" data-full-src="assets/image-distillation/V31-init.jpg" data-preview="moss-V31-init" height="1184" loading="eager" src="assets/image-distillation/V31-init.jpg" width="896"/>
+</div>
+<div class="image-panel">
+<img alt="SD3.5 Medium HOPD" data-full-src="assets/image-distillation/V31-hopd.jpg" data-preview="moss-V31-hopd" height="1184" loading="eager" src="assets/image-distillation/V31-hopd.jpg" width="896"/>
+</div>
+<div class="image-panel">
+<img alt="MOSS-Image-SFT Teacher" data-full-src="assets/image-distillation/V31-teacher.jpg" data-preview="moss-V31-teacher" height="1184" loading="eager" src="assets/image-distillation/V31-teacher.jpg" width="896"/>
+</div>
+</article><article aria-label="Image distillation comparison 14" class="image-case">
+<div class="image-panel">
+<img alt="SD3.5 Medium Init" data-full-src="assets/image-distillation/I03-init.jpg" data-preview="moss-I03-init" height="768" loading="eager" src="assets/image-distillation/I03-init.jpg" width="1360"/>
+</div>
+<div class="image-panel">
+<img alt="SD3.5 Medium HOPD" data-full-src="assets/image-distillation/I03-hopd.jpg" data-preview="moss-I03-hopd" height="768" loading="eager" src="assets/image-distillation/I03-hopd.jpg" width="1360"/>
+</div>
+<div class="image-panel">
+<img alt="MOSS-Image-SFT Teacher" data-full-src="assets/image-distillation/I03-teacher.jpg" data-preview="moss-I03-teacher" height="768" loading="eager" src="assets/image-distillation/I03-teacher.jpg" width="1360"/>
+</div>
+</article><article aria-label="Image distillation comparison 15" class="image-case">
+<div class="image-panel">
+<img alt="SD3.5 Medium Init" data-full-src="assets/image-distillation/V34-init.jpg" data-preview="moss-V34-init" height="768" loading="eager" src="assets/image-distillation/V34-init.jpg" width="1360"/>
+</div>
+<div class="image-panel">
+<img alt="SD3.5 Medium HOPD" data-full-src="assets/image-distillation/V34-hopd.jpg" data-preview="moss-V34-hopd" height="768" loading="eager" src="assets/image-distillation/V34-hopd.jpg" width="1360"/>
+</div>
+<div class="image-panel">
+<img alt="MOSS-Image-SFT Teacher" data-full-src="assets/image-distillation/V34-teacher.jpg" data-preview="moss-V34-teacher" height="768" loading="eager" src="assets/image-distillation/V34-teacher.jpg" width="1360"/>
+</div>
+</article><article aria-label="Image distillation comparison 16" class="image-case">
+<div class="image-panel">
+<img alt="SD3.5 Medium Init" data-full-src="assets/image-distillation/I19-init.jpg" data-preview="moss-I19-init" height="1184" loading="eager" src="assets/image-distillation/I19-init.jpg" width="896"/>
+</div>
+<div class="image-panel">
+<img alt="SD3.5 Medium HOPD" data-full-src="assets/image-distillation/I19-hopd.jpg" data-preview="moss-I19-hopd" height="1184" loading="eager" src="assets/image-distillation/I19-hopd.jpg" width="896"/>
+</div>
+<div class="image-panel">
+<img alt="MOSS-Image-SFT Teacher" data-full-src="assets/image-distillation/I19-teacher.jpg" data-preview="moss-I19-teacher" height="1184" loading="eager" src="assets/image-distillation/I19-teacher.jpg" width="896"/>
+</div>
+</article></div><button aria-controls="image-carousel" aria-label="Show previous page" class="carousel-side carousel-side-previous" title="Show previous page" type="button"><span aria-hidden="true" class="side-arrow">‹</span></button><button aria-controls="image-carousel" aria-label="Show next page" class="carousel-side carousel-side-next" title="Show next page" type="button"><span aria-hidden="true" class="side-arrow">›</span></button></div><div aria-label="Choose an image comparison page" class="image-thumbnails" role="group"><button aria-controls="image-carousel" aria-label="Show image page 1" aria-pressed="true" class="image-thumbnail" type="button"><img alt="" data-preview="moss-V01-hopd" height="896" loading="eager" src="assets/image-distillation/V01-hopd.jpg" width="1184"/><span>Page 1 · 4 comparisons</span></button><button aria-controls="image-carousel" aria-label="Show image page 2" aria-pressed="false" class="image-thumbnail" type="button"><img alt="" data-preview="moss-V18-hopd" height="768" loading="eager" src="assets/image-distillation/V18-hopd.jpg" width="1360"/><span>Page 2 · 4 comparisons</span></button><button aria-controls="image-carousel" aria-label="Show image page 3" aria-pressed="false" class="image-thumbnail" type="button"><img alt="" data-preview="moss-V10-hopd" height="896" loading="eager" src="assets/image-distillation/V10-hopd.jpg" width="1184"/><span>Page 3 · 4 comparisons</span></button><button aria-controls="image-carousel" aria-label="Show image page 4" aria-pressed="false" class="image-thumbnail" type="button"><img alt="" data-preview="moss-V31-hopd" height="1184" loading="eager" src="assets/image-distillation/V31-hopd.jpg" width="896"/><span>Page 4 · 4 comparisons</span></button></div></section>
+<section aria-labelledby="pretraining-heading" id="pretraining">
+<h2 id="pretraining-heading">Pretraining</h2>
+<p>Each pair shows the <strong>1.02B student DiT</strong> after 120k <span class="keep-together">flow-matching</span> updates (<strong>Init, left</strong>) and 600 additional HOPD updates (<strong>HOPD, right</strong>).</p>
+<div class="pretraining-gallery">
+<article aria-label="Pretraining comparison 10" class="pretraining-pair">
+<div class="image-panel">
+<img alt="1.02B DiT Init" data-preview="preview-68" height="256" loading="eager" src="assets/pretraining/preview-68.jpg" width="256"/>
+</div>
+<div class="image-panel">
+<img alt="1.02B DiT HOPD" data-preview="preview-69" height="256" loading="eager" src="assets/pretraining/preview-69.jpg" width="256"/>
+</div>
+</article>
+<article aria-label="Pretraining comparison 12" class="pretraining-pair">
+<div class="image-panel">
+<img alt="1.02B DiT Init" data-preview="preview-70" height="256" loading="eager" src="assets/pretraining/preview-70.jpg" width="256"/>
+</div>
+<div class="image-panel">
+<img alt="1.02B DiT HOPD" data-preview="preview-71" height="256" loading="eager" src="assets/pretraining/preview-71.jpg" width="256"/>
+</div>
+</article>
+<article aria-label="Pretraining comparison 7" class="pretraining-pair">
+<div class="image-panel">
+<img alt="1.02B DiT Init" data-preview="preview-72" height="512" loading="eager" src="assets/pretraining/preview-72.jpg" width="512"/>
+</div>
+<div class="image-panel">
+<img alt="1.02B DiT HOPD" data-preview="preview-73" height="512" loading="eager" src="assets/pretraining/preview-73.jpg" width="512"/>
+</div>
+</article>
+<article aria-label="Pretraining comparison 9" class="pretraining-pair">
+<div class="image-panel">
+<img alt="1.02B DiT Init" data-preview="preview-74" height="512" loading="eager" src="assets/pretraining/preview-74.jpg" width="512"/>
+</div>
+<div class="image-panel">
+<img alt="1.02B DiT HOPD" data-preview="preview-75" height="512" loading="eager" src="assets/pretraining/preview-75.jpg" width="512"/>
+</div>
+</article>
+</div>
+</section>
+</main>
+</body>
+</html>
