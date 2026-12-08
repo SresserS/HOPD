@@ -201,7 +201,10 @@ img { display: block; width: 100%; height: auto; }
 .paper-author-notes { font-size: 14px; color: #62625c; }
 .paper-affiliations sup, .paper-author-notes sup { margin-left: 0; margin-right: 3px; }
 .paper-links { display: flex; gap: 12px; margin-top: 22px; }
-.paper-links button { min-width: 100px; padding: 9px 22px; border: 1px solid #bcbcb6; border-radius: 24px; background: var(--surface); color: #62625c; font: 500 15px/1.4 var(--sans); }
+.paper-links button, .paper-links a { min-width: 100px; padding: 9px 22px; border: 1px solid #bcbcb6; border-radius: 24px; background: var(--surface); color: #62625c; font: 500 15px/1.4 var(--sans); }
+.paper-links a { display: inline-block; text-align: center; text-decoration: none; cursor: pointer; background: #252520; border-color: #252520; color: #fff; transition: background-color .15s, border-color .15s; }
+.paper-links a:hover { background: #45453d; border-color: #45453d; }
+.paper-links a:focus-visible { outline: 2px solid #2563eb; outline-offset: 3px; }
 .paper-links button:disabled { cursor: not-allowed; opacity: 1; }
 @media (max-width: 520px) {
   .paper-authors { font-size: 17px; }
