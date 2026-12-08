@@ -211,3 +211,14 @@ img { display: block; width: 100%; height: auto; }
   .paper-authors { font-size: 17px; }
   .paper-author-notes { gap: 4px 14px; }
 }
+
+.citation-code {
+  margin: 0;
+  padding: 20px 24px;
+  background: var(--surface);
+  border-radius: 10px;
+  overflow-x: auto;
+  font: 14px/1.7 var(--mono);
+  color: var(--ink);
+}
+.citation-code code { font: inherit; }
